@@ -1,0 +1,19 @@
+# Python
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+
+# ArcGIS project data (big, local, or regenerated)
+*.gdb/
+*.aprx
+*.lock
+*.atbx
+ord_tins/
+scratch/
+
+# Visual Studio / add-in build output
+.vs/
+bin/
+obj/
+
+# Keep the .pyt.xml files: they hold your tool help text
