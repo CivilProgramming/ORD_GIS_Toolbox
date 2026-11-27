@@ -1,0 +1,166 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Config.daml - defines the custom "Drainage" ribbon tab.
+
+  HOW TO USE THIS FILE
+  Visual Studio's "ArcGIS Pro Module Add-in" template creates its own Config.daml.
+  KEEP the template's <ArcGIS ...> header and its <AddInInfo id="{GUID}" ...> block
+  (that GUID identifies your add-in), and REPLACE the template's <modules> section
+  with the <modules> section below.
+
+  STRUCTURE
+    Tab      "Drainage"                    (appears on the ArcGIS Pro ribbon)
+    Groups   Prepare Hydrology | Send to ORD | From ORD | Check and Share | Help
+    Buttons  one per Python tool, plus Check for Updates and About
+
+  Each <button> points to a C# class (className) in the Buttons folder.  That class
+  opens the matching Python tool from ORD_GIS_Drainage.pyt.
+
+  ICONS use Esri's built-in generic button images, colored by group so users can
+  see the workflow stage at a glance.  Replace them with your own 16x16 / 32x32 PNGs
+  in an Images folder later (Build Action = AddinContent).
+  If any icon shows blank in your ArcGIS Pro version, swap it to GenericButtonBlue.
+-->
+<ArcGIS defaultAssembly="ORDDrainageAddin.dll" defaultNamespace="ORDDrainageAddin"
+        xmlns="http://schemas.esri.com/DADF/Registry"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://schemas.esri.com/DADF/Registry file:///C:/Program%20Files/ArcGIS/Pro/bin/ArcGIS.Desktop.Framework.xsd">
+
+  <!-- KEEP the AddInInfo block Visual Studio generated (with its own GUID). Example only: -->
+  <AddInInfo id="{00000000-0000-0000-0000-000000000000}" version="1.0.0" desktopVersion="3.3">
+    <Name>ORD Drainage</Name>
+    <Description>ArcGIS Pro ribbon for the ORD - ArcGIS drainage workflow</Description>
+    <Image>Images\AddinDesktop32.png</Image>
+    <Author>CivilProgramming</Author>
+    <Company>Your Company</Company>
+    <Date>11/27/2026</Date>
+    <Subject>Framework</Subject>
+  </AddInInfo>
+
+  <modules>
+    <!-- autoLoad="true": the module starts with ArcGIS Pro so the update check
+         (Module1.Initialize) runs at startup, not on the first button click. -->
+    <insertModule id="ORDDrainageAddin_Module" className="Module1" autoLoad="true" caption="ORD Drainage">
+
+      <!-- ============================ TAB ============================ -->
+      <tabs>
+        <tab id="ORDDrainage_Tab" caption="Drainage" keytip="DR">
+          <group refID="ORDDrainage_GrpHydrology"/>
+          <group refID="ORDDrainage_GrpToORD"/>
+          <group refID="ORDDrainage_GrpFromORD"/>
+          <group refID="ORDDrainage_GrpCheck"/>
+          <group refID="ORDDrainage_GrpHelp"/>
+        </tab>
+      </tabs>
+
+      <!-- =========================== GROUPS ==========================
+           Groups follow the order of the workflow, left to right:
+           prepare in GIS -> send to ORD -> bring back -> check/share. -->
+      <groups>
+        <group id="ORDDrainage_GrpHydrology" caption="Prepare Hydrology" keytip="H">
+          <button refID="ORDDrainage_GetSiteData" size="large"/>
+          <button refID="ORDDrainage_SoilsToRunoff" size="large"/>
+          <button refID="ORDDrainage_DelineateCatchments" size="large"/>
+          <button refID="ORDDrainage_RunoffParameters" size="large"/>
+        </group>
+
+        <group id="ORDDrainage_GrpToORD" caption="Send to ORD" keytip="S">
+          <button refID="ORDDrainage_SendToORD" size="large"/>
+        </group>
+
+        <group id="ORDDrainage_GrpFromORD" caption="From ORD" keytip="F">
+          <button refID="ORDDrainage_ImportLandXML" size="large"/>
+          <button refID="ORDDrainage_ImportDGN" size="middle"/>
+        </group>
+
+        <group id="ORDDrainage_GrpCheck" caption="Check and Share" keytip="C">
+          <button refID="ORDDrainage_QACompare" size="large"/>
+          <button refID="ORDDrainage_TerrainCheck" size="large"/>
+          <button refID="ORDDrainage_Publish" size="large"/>
+        </group>
+
+        <group id="ORDDrainage_GrpHelp" caption="Help" keytip="P">
+          <button refID="ORDDrainage_CheckUpdates" size="middle"/>
+          <button refID="ORDDrainage_About" size="middle"/>
+        </group>
+      </groups>
+
+      <!-- ========================== BUTTONS ==========================
+           id        unique name used by the groups above
+           className C# class that runs when clicked (Buttons folder)
+           loadOnClick="true" keeps ArcGIS Pro startup fast: the class is only
+           created the first time the button is clicked. -->
+      <controls>
+        <!-- Prepare Hydrology (blue) -->
+        <button id="ORDDrainage_GetSiteData" caption="Get Site Data" className="GetSiteDataButton" loadOnClick="true" keytip="1"
+                smallImage="pack://application:,,,/ArcGIS.Desktop.Resources;component/Images/GenericButtonBlue16.png"
+                largeImage="pack://application:,,,/ArcGIS.Desktop.Resources;component/Images/GenericButtonBlue32.png">
+          <tooltip heading="1 - Get Site Data">Clip, project and unit-convert the DEM, soils, land cover and rainfall grids to a buffered project boundary.<disabledText /></tooltip>
+        </button>
+        <button id="ORDDrainage_SoilsToRunoff" caption="Soils to Runoff" className="SoilsToRunoffButton" loadOnClick="true" keytip="2"
+                smallImage="pack://application:,,,/ArcGIS.Desktop.Resources;component/Images/GenericButtonBlue16.png"
+                largeImage="pack://application:,,,/ArcGIS.Desktop.Resources;component/Images/GenericButtonBlue32.png">
+          <tooltip heading="2 - Soils to Runoff">Overlay soils and land cover and assign runoff coefficient C and curve number CN from the lookup table.<disabledText /></tooltip>
+        </button>
+        <button id="ORDDrainage_DelineateCatchments" caption="Delineate Catchments" className="DelineateCatchmentsButton" loadOnClick="true" keytip="3"
+                smallImage="pack://application:,,,/ArcGIS.Desktop.Resources;component/Images/GenericButtonBlue16.png"
+                largeImage="pack://application:,,,/ArcGIS.Desktop.Resources;component/Images/GenericButtonBlue32.png">
+          <tooltip heading="3 - Delineate Catchments">Condition the DEM and draw one drainage area per inlet. Needs Spatial Analyst.<disabledText /></tooltip>
+        </button>
+        <button id="ORDDrainage_RunoffParameters" caption="Runoff Parameters" className="RunoffParametersButton" loadOnClick="true" keytip="4"
+                smallImage="pack://application:,,,/ArcGIS.Desktop.Resources;component/Images/GenericButtonBlue16.png"
+                largeImage="pack://application:,,,/ArcGIS.Desktop.Resources;component/Images/GenericButtonBlue32.png">
+          <tooltip heading="4 - Runoff Parameters">Weighted C and CN, longest flow path, slope and time of concentration for each catchment. Needs Spatial Analyst.<disabledText /></tooltip>
+        </button>
+
+        <!-- Send to ORD (green) -->
+        <button id="ORDDrainage_SendToORD" caption="Send to ORD" className="SendToORDButton" loadOnClick="true" keytip="5"
+                smallImage="pack://application:,,,/ArcGIS.Desktop.Resources;component/Images/GenericButtonGreen16.png"
+                largeImage="pack://application:,,,/ArcGIS.Desktop.Resources;component/Images/GenericButtonGreen32.png">
+          <tooltip heading="5 - Send to ORD">Export catchments, a parameter table and an IDF table in the ORD coordinate system.<disabledText /></tooltip>
+        </button>
+
+        <!-- From ORD (orange) -->
+        <button id="ORDDrainage_ImportLandXML" caption="Import ORD Drainage" className="ImportDrainageLandXMLButton" loadOnClick="true" keytip="9"
+                smallImage="pack://application:,,,/ArcGIS.Desktop.Resources;component/Images/GenericButtonOrange16.png"
+                largeImage="pack://application:,,,/ArcGIS.Desktop.Resources;component/Images/GenericButtonOrange32.png">
+          <tooltip heading="9b - Import ORD Drainage LandXML">Build structures and pipes, with inverts and sizes, from ORD's Drainage LandXML export.<disabledText /></tooltip>
+        </button>
+        <button id="ORDDrainage_ImportDGN" caption="Import DGN Graphics" className="ImportDGNGraphicsButton" loadOnClick="true" keytip="G"
+                smallImage="pack://application:,,,/ArcGIS.Desktop.Resources;component/Images/GenericButtonOrange16.png"
+                largeImage="pack://application:,,,/ArcGIS.Desktop.Resources;component/Images/GenericButtonOrange32.png">
+          <tooltip heading="9a - Import ORD DGN Graphics">Copy linework from an ORD .dgn into a geodatabase, filtered by level.<disabledText /></tooltip>
+        </button>
+
+        <!-- Check and Share (purple) -->
+        <button id="ORDDrainage_QACompare" caption="QA / Compare" className="QACompareButton" loadOnClick="true" keytip="Q"
+                smallImage="pack://application:,,,/ArcGIS.Desktop.Resources;component/Images/GenericButtonPurple16.png"
+                largeImage="pack://application:,,,/ArcGIS.Desktop.Resources;component/Images/GenericButtonPurple32.png">
+          <tooltip heading="10 - QA / Compare">Check IDs, pipe slopes and screening capacity, and compare ORD and GIS catchment values.<disabledText /></tooltip>
+        </button>
+        <button id="ORDDrainage_TerrainCheck" caption="Terrain Check" className="TerrainCheckButton" loadOnClick="true" keytip="T"
+                smallImage="pack://application:,,,/ArcGIS.Desktop.Resources;component/Images/GenericButtonPurple16.png"
+                largeImage="pack://application:,,,/ArcGIS.Desktop.Resources;component/Images/GenericButtonPurple32.png">
+          <tooltip heading="11 - Proposed Terrain Check">Find new or deeper ponding spots created by the ORD proposed terrain. Needs Spatial and 3D Analyst.<disabledText /></tooltip>
+        </button>
+        <button id="ORDDrainage_Publish" caption="Publish for ORD" className="PublishForORDButton" loadOnClick="true" keytip="U"
+                smallImage="pack://application:,,,/ArcGIS.Desktop.Resources;component/Images/GenericButtonPurple16.png"
+                largeImage="pack://application:,,,/ArcGIS.Desktop.Resources;component/Images/GenericButtonPurple32.png">
+          <tooltip heading="12 - Publish for ORD">Publish layers as a hosted feature layer and get the URL to attach in ORD.<disabledText /></tooltip>
+        </button>
+
+        <!-- Help -->
+        <button id="ORDDrainage_CheckUpdates" caption="Check for Updates" className="CheckUpdatesButton" loadOnClick="true" keytip="K"
+                smallImage="pack://application:,,,/ArcGIS.Desktop.Resources;component/Images/GenericButtonBlue16.png"
+                largeImage="pack://application:,,,/ArcGIS.Desktop.Resources;component/Images/GenericButtonBlue32.png">
+          <tooltip heading="Check for Updates">Look for a newer approved version of the tools on the company share.<disabledText /></tooltip>
+        </button>
+        <button id="ORDDrainage_About" caption="About" className="AboutButton" loadOnClick="true" keytip="A"
+                smallImage="pack://application:,,,/ArcGIS.Desktop.Resources;component/Images/GenericButtonBlue16.png"
+                largeImage="pack://application:,,,/ArcGIS.Desktop.Resources;component/Images/GenericButtonBlue32.png">
+          <tooltip heading="About ORD Drainage">Version, toolbox location and update status.<disabledText /></tooltip>
+        </button>
+      </controls>
+    </insertModule>
+  </modules>
+</ArcGIS>
