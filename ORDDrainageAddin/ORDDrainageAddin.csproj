@@ -8,9 +8,6 @@
 		</ItemGroup>
 		<Copy SourceFiles="@(TbxRoot)" DestinationFolder="Toolbox" SkipUnchangedFiles="true" />
 		<Copy SourceFiles="@(TbxPy)" DestinationFolder="Toolbox\drainage_tools" SkipUnchangedFiles="true" />
-		<ItemGroup>
-			<AddinContent Include="Toolbox\**\*" Exclude="Toolbox\**\__pycache__\**" />
-		</ItemGroup>
 	</Target>
 
   <PropertyGroup>
@@ -26,7 +23,8 @@
     <Content Include="Images\AddInDesktop16.png" />
     <Content Include="Images\AddInDesktop32.png" />
     <Content Include="DarkImages\AddInDesktop16.png" />
-    <Content Include="DarkImages\AddInDesktop32.png" />    
+    <Content Include="DarkImages\AddInDesktop32.png" />
+	<Content Include="Toolbox\**\*" Exclude="Toolbox\**\__pycache__\**" />  
     <None Include="Properties\launchSettings.json" />
   </ItemGroup>
   <ItemGroup>

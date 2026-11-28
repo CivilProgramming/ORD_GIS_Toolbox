@@ -8,7 +8,10 @@ WHAT IT DOES
     one clean geodatabase holding every input the later buttons need:
         StudyArea      - project boundary plus a buffer
         DEM            - elevation, clipped, projected, Z converted to horizontal units
-        Soils          - SSURGO / Web Soil Survey polygons with hydrologic soil group
+        Soils          - SSURGO soil polygons with an HSG (hydrologic soil group) field,
+                         EITHER downloaded automatically from NRCS for the boundary
+                         ("Download soils from NRCS", see ssurgo.py) OR clipped from a
+                         soils layer you supply
         LandCover      - land cover raster (e.g., NLCD), clipped and projected
         Rain_<name>    - optional NOAA Atlas 14 rainfall grids, clipped
 
@@ -24,10 +27,18 @@ WHY ADD THIS BUTTON
       Slope = rise/run is only right when rise and run share units.
     * Everything ends up in the coordinate system of the boundary.  If the
       boundary came from ORD, every output already matches ORD.
+    * AUTOMATIC SOILS: drawing an area in Web Soil Survey, downloading, unzipping
+      and clipping takes 15-30 minutes per project.  With "Download soils from
+      NRCS" checked, the boundary shapefile you created in ArcGIS is sent to
+      NRCS Soil Data Access and the soils come back ready for Button 2, with
+      the hydrologic soil group already in a field named HSG.
+    * The DEM is optional so you can run this button just to pull soils (for
+      example, to test the download) and add the DEM later.
 
 LICENSES
     Clip and Project need none.  Converting DEM elevation units uses Spatial
-    Analyst (only needed when the units differ).
+    Analyst (only needed when the units differ).  The soils download needs
+    internet access to sdmdataaccess.sc.egov.usda.gov.
 """
 
 import os
@@ -35,6 +46,7 @@ import os
 import arcpy
 
 from . import common
+from . import ssurgo
 
 
 class GetSiteData(object):
@@ -60,8 +72,8 @@ class GetSiteData(object):
         buffer.value = "500 Feet"
 
         dem = arcpy.Parameter(
-            displayName="DEM (lidar elevation raster)", name="dem",
-            datatype="GPRasterLayer", parameterType="Required", direction="Input")
+            displayName="DEM (lidar elevation raster) - optional if you only need soils",
+            name="dem", datatype="GPRasterLayer", parameterType="Optional", direction="Input")
 
         z_units = arcpy.Parameter(
             displayName="DEM elevation (Z) units", name="z_units",
@@ -74,9 +86,17 @@ class GetSiteData(object):
             displayName="Output DEM cell size (blank = keep source)", name="cell",
             datatype="GPDouble", parameterType="Optional", direction="Input")
 
+        # Checked = pull soils from NRCS for the boundary (no manual download).
+        # Unchecked = use the soils layer below, if one is given.
+        get_soils = arcpy.Parameter(
+            displayName="Download soils from NRCS (Web Soil Survey data) for the boundary",
+            name="get_soils", datatype="GPBoolean",
+            parameterType="Optional", direction="Input")
+        get_soils.value = True
+
         soils = arcpy.Parameter(
-            displayName="Soils polygons (Web Soil Survey / gSSURGO)", name="soils",
-            datatype="GPFeatureLayer", parameterType="Optional", direction="Input")
+            displayName="Soils polygons you already have (used only if download is unchecked)",
+            name="soils", datatype="GPFeatureLayer", parameterType="Optional", direction="Input")
         soils.filter.list = ["Polygon"]
 
         landcover = arcpy.Parameter(
@@ -93,10 +113,16 @@ class GetSiteData(object):
             datatype="DEWorkspace", parameterType="Required", direction="Input")
         out_gdb.filter.list = ["Local Database"]
 
-        return [boundary, buffer, dem, z_units, cell, soils, landcover, rain, out_gdb]
+        return [boundary, buffer, get_soils, soils, dem, z_units, cell, landcover, rain, out_gdb]
 
     def isLicensed(self):
         return True
+
+    def updateParameters(self, parameters):
+        # Grey out the manual soils input while the download box is checked,
+        # so it is obvious which source will be used.
+        prm = common.p(parameters)
+        prm["soils"].enabled = not bool(prm["get_soils"].value)
 
     # ----------------------------------------------------------------- execute
     def execute(self, parameters, messages):
@@ -118,7 +144,7 @@ class GetSiteData(object):
         rect = "{} {} {} {}".format(ext.XMin, ext.YMin, ext.XMax, ext.YMax)
         arcpy.AddMessage("Study area created with buffer {}".format(prm["buffer"].valueAsText))
 
-        # Step 2 - rasters.  Each raster is projected FIRST (with the right
+        # Helper for rasters.  Each raster is projected FIRST (with the right
         # resampling) and clipped SECOND.
         #   BILINEAR for elevation/rainfall: they are continuous surfaces.
         #   NEAREST for land cover: it is categorical.  Bilinear would invent
@@ -137,27 +163,53 @@ class GetSiteData(object):
                                   "NO_MAINTAIN_EXTENT")
             return out
 
-        dem_out = project_and_clip(prm["dem"].value, "DEM_raw", "BILINEAR")
-
-        # Step 3 - make DEM elevation units match horizontal units.
-        horiz_ft = abs(common.feet_per_unit(sr) - 1.0) < 0.01     # feet-based SR?
-        z_units = prm["z_units"].valueAsText
-        factor = 1.0
-        if z_units == "Meters" and horiz_ft:
-            factor = 1.0 / common.FOOT_IN_METERS       # m -> ft
-        elif z_units == "Feet" and not horiz_ft:
-            factor = common.FOOT_IN_METERS             # ft -> m
-        dem_final = os.path.join(gdb, "DEM")
-        if abs(factor - 1.0) > 1e-9:
-            common.require_extension("Spatial")
-            (arcpy.sa.Raster(dem_out) * factor).save(dem_final)
-            arcpy.management.Delete(dem_out)
-            arcpy.AddMessage("DEM elevations multiplied by {:.5f} so Z matches XY units.".format(factor))
+        # Step 2 - soils, done first because it is the most likely step to need
+        # attention (internet access, unusual areas) and is quick to check.
+        soils_out = os.path.join(gdb, "Soils")
+        if prm["get_soils"].value:
+            # Download from NRCS Soil Data Access using the buffered boundary.
+            count = ssurgo.download_soils(study, soils_out, sr)
+            common.add_to_map(soils_out)
+            arcpy.AddMessage("Downloaded {} soil polygons from NRCS. In Button 2, choose the "
+                             "field 'HSG' as the hydrologic soil group field.".format(count))
+        elif prm["soils"].value:
+            # Use the soils layer the user supplied.  outputCoordinateSystem makes
+            # the clip output land directly in the project coordinate system.
+            with arcpy.EnvManager(outputCoordinateSystem=sr):
+                arcpy.analysis.PairwiseClip(prm["soils"].valueAsText, study, soils_out)
+            common.add_to_map(soils_out)
+            arcpy.AddMessage("Soils clipped. Make sure it has a hydrologic soil group "
+                             "field (e.g., 'hydgrpdcd' or a Web Soil Survey HSG rating).")
         else:
-            arcpy.management.Rename(dem_out, dem_final)
-        common.add_to_map(dem_final)
+            arcpy.AddWarning("No soils requested: check 'Download soils from NRCS' or supply a "
+                             "soils layer. Button 2 needs soils.")
+
+        # Step 3 - DEM (optional), then make elevation units match horizontal units.
+        if prm["dem"].value:
+            dem_out = project_and_clip(prm["dem"].value, "DEM_raw", "BILINEAR")
+            horiz_ft = abs(common.feet_per_unit(sr) - 1.0) < 0.01     # feet-based SR?
+            z_units = prm["z_units"].valueAsText
+            factor = 1.0
+            if z_units == "Meters" and horiz_ft:
+                factor = 1.0 / common.FOOT_IN_METERS       # m -> ft
+            elif z_units == "Feet" and not horiz_ft:
+                factor = common.FOOT_IN_METERS             # ft -> m
+            dem_final = os.path.join(gdb, "DEM")
+            if abs(factor - 1.0) > 1e-9:
+                common.require_extension("Spatial")
+                (arcpy.sa.Raster(dem_out) * factor).save(dem_final)
+                arcpy.management.Delete(dem_out)
+                arcpy.AddMessage("DEM elevations multiplied by {:.5f} so Z matches XY units.".format(factor))
+            else:
+                if arcpy.Exists(dem_final):
+                    arcpy.management.Delete(dem_final)
+                arcpy.management.Rename(dem_out, dem_final)
+            common.add_to_map(dem_final)
+        else:
+            arcpy.AddMessage("No DEM given; skipped. Button 3 needs a DEM, so add one before running it.")
 
         # Step 4 - optional land cover and rainfall grids.
+        # (Land cover from NLCD is still a manual download; see README.)
         if prm["landcover"].value:
             lc = project_and_clip(prm["landcover"].value, "LandCover", "NEAREST")
             common.add_to_map(lc)
@@ -167,16 +219,6 @@ class GetSiteData(object):
                 os.path.splitext(os.path.basename(common.catalog_path(r)))[0], gdb)
             project_and_clip(r, name, "BILINEAR")
             arcpy.AddMessage("Clipped rainfall grid {}".format(name))
-
-        # Step 5 - soils.  outputCoordinateSystem makes the clip output land
-        # directly in the project coordinate system.
-        if prm["soils"].value:
-            with arcpy.EnvManager(outputCoordinateSystem=sr):
-                soils_out = os.path.join(gdb, "Soils")
-                arcpy.analysis.PairwiseClip(prm["soils"].valueAsText, study, soils_out)
-            common.add_to_map(soils_out)
-            arcpy.AddMessage("Soils clipped. Make sure it has a hydrologic soil group "
-                             "field (e.g., 'hydgrpdcd' or a Web Soil Survey HSG rating).")
 
         common.add_to_map(study)
         arcpy.AddMessage("Done. Next: Button 2 (Soils to Runoff) and Button 3 (Delineate).")

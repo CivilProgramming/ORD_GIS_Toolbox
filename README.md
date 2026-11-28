@@ -15,6 +15,7 @@ ORD_GIS_Drainage/
 ├── README.md
 └── drainage_tools/                   ← one file per button
     ├── common.py                     shared helpers (IDs, units, CSV, LandXML parsing)
+    ├── ssurgo.py                     downloads SSURGO soils from NRCS Soil Data Access (Button 1)
     ├── b01_get_site_data.py
     ├── b02_soils_to_runoff.py
     ├── b03_delineate_catchments.py
@@ -43,7 +44,7 @@ Every inlet's **ORD structure label** (for example `I-101`) must equal the **Inl
 
 | # | Button | Where | Main inputs | Main outputs | License |
 |---|---|---|---|---|---|
-| 1 | Get Site Data | ArcGIS | Project boundary, DEM, soils, land cover, Atlas 14 grids | Clipped and projected data with DEM elevations converted to match the horizontal units | (Spatial Analyst only if Z units change) |
+| 1 | Get Site Data | ArcGIS | Project boundary (any polygon shapefile/feature class), optional DEM, land cover, Atlas 14 grids; soils **downloaded automatically from NRCS** (or supply your own) | Clipped and projected data with DEM elevations converted to match the horizontal units | (Spatial Analyst only if Z units change) |
 | 2 | Soils to Runoff | ArcGIS | Soils + hydrologic soil group field, land cover, lookup CSV | `RunoffSurface` with LandCover, HSG, C, CN | none |
 | 3 | Delineate Catchments | ArcGIS | DEM, inlet points with IDs, optional curb/ditch lines to burn in | `Catchments` (InletID, Area_ac), `FlowDir`, `Inlets_Snapped` | Spatial Analyst |
 | 4 | Runoff Parameters | ArcGIS | Catchments, RunoffSurface, FlowDir, DEM | Adds C_wtd, CN_wtd, L_ft, Slope, Tc_min | Spatial Analyst |
