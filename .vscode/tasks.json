@@ -1,0 +1,34 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "build-debug-ORDDrainageAddin",
+      "type": "shell",
+      "command": "dotnet",
+      "args": [
+        "build",
+        "ORDDrainageAddin/ORDDrainageAddin.csproj",
+        "-c",
+        "Debug"
+      ],
+      "group": "build",
+      "problemMatcher": "$msCompile"
+    },
+    {
+      "label": "build-release-ORDDrainageAddin",
+      "type": "shell",
+      "command": "dotnet",
+      "args": [
+        "build",
+        "ORDDrainageAddin/ORDDrainageAddin.csproj",
+        "-c",
+        "Release"
+      ],
+      "group": {
+        "kind": "build",
+        "isDefault": true
+      },
+      "problemMatcher": "$msCompile"
+    }
+  ]
+}

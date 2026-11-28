@@ -10,6 +10,7 @@ __pycache__/
 *.atbx
 ord_tins/
 scratch/
+ORDDrainageAddin/Toolbox/
 
 # Visual Studio / add-in build output
 .vs/
