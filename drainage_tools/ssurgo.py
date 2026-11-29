@@ -26,6 +26,13 @@ WHAT COMES BACK (fields in the Soils feature class)
     MUSYM   map unit symbol shown on soil maps (e.g. "CeB2")
     MUNAME  map unit name (e.g. "Cecil sandy loam, 2 to 6 percent slopes")
     HSG     hydrologic soil group, dominant condition (A, B, C, D, or dual like B/D)
+    HSG_DESC plain-language runoff potential for that group (shown in pop-ups)
+
+DISPLAY (add_styled_soils)
+    When run inside ArcGIS Pro, the Soils layer is added to the map already
+    colored by HSG (green = A, low runoff ... red = D, high runoff) and labeled
+    with the map unit symbol and soil group, e.g. "CeB2 / HSG B".  Reviewers can
+    read the soils at a glance without opening the attribute table.
 
 LIMITS
     * Needs internet access to sdmdataaccess.sc.egov.usda.gov.  Company
@@ -45,6 +52,36 @@ import urllib.request
 import arcpy
 
 SDA_URL = "https://sdmdataaccess.sc.egov.usda.gov/Tabular/post.rest"
+
+# NRCS hydrologic soil group meanings (National Engineering Handbook, Part 630, Ch. 7).
+# Stored in HSG_DESC so anyone clicking a polygon sees what the letter means.
+HSG_DESCRIPTIONS = {
+    "A": "A - low runoff potential (high infiltration, sandy/gravelly)",
+    "B": "B - moderately low runoff potential",
+    "C": "C - moderately high runoff potential",
+    "D": "D - high runoff potential (clay, high water table or shallow)",
+}
+
+# Display colors by soil group: green (soaks in) -> red (runs off).
+HSG_COLORS = {
+    "A": [56, 168, 0, 100],
+    "B": [170, 255, 0, 100],
+    "C": [255, 170, 0, 100],
+    "D": [230, 0, 0, 100],
+}
+DUAL_COLOR = [197, 0, 255, 100]    # dual groups (A/D, B/D, C/D): runoff depends on drainage
+BLANK_COLOR = [178, 178, 178, 100]  # no rating (water, pits, urban land)
+
+
+def describe_hsg(hsg):
+    """Plain-language description for an HSG value, including dual groups like 'B/D'."""
+    h = (hsg or "").strip().upper()
+    if not h:
+        return "Not rated (often water, pits or urban land)"
+    if "/" in h:
+        first, second = h.split("/", 1)
+        return "{} - {} if drained, {} if undrained".format(h, first, second)
+    return HSG_DESCRIPTIONS.get(h, h)
 WGS84 = 4326          # SDA stores soil polygons in WGS84 lat/long
 MAX_BOX_ACRES = 50000  # beyond this, warn that SDA may time out
 
@@ -140,11 +177,13 @@ def download_soils(study_area, out_fc, project_sr):
         arcpy.management.Delete(tmp)
     arcpy.management.CreateFeatureclass(os.path.dirname(tmp), os.path.basename(tmp),
                                         "POLYGON", spatial_reference=wgs84)
-    for name, length in (("MUKEY", 30), ("MUSYM", 20), ("MUNAME", 175), ("HSG", 10)):
+    for name, length in (("MUKEY", 30), ("MUSYM", 20), ("MUNAME", 175), ("HSG", 10),
+                         ("HSG_DESC", 80)):
         arcpy.management.AddField(tmp, name, "TEXT", field_length=length)
 
     skipped = 0
-    with arcpy.da.InsertCursor(tmp, ["SHAPE@", "MUKEY", "MUSYM", "MUNAME", "HSG"]) as cur:
+    with arcpy.da.InsertCursor(tmp, ["SHAPE@", "MUKEY", "MUSYM", "MUNAME", "HSG",
+                                     "HSG_DESC"]) as cur:
         for p in polys:
             try:
                 geom = arcpy.FromWKT(p["wkt"], wgs84)
@@ -152,8 +191,9 @@ def download_soils(study_area, out_fc, project_sr):
                 skipped += 1                       # a malformed shape should not stop the run
                 continue
             a = attrs.get(str(p["mukey"]), {})
+            hsg = a.get("hydgrpdcd") or ""
             cur.insertRow([geom, str(p["mukey"]), a.get("musym") or "",
-                           (a.get("muname") or "")[:175], a.get("hydgrpdcd") or ""])
+                           (a.get("muname") or "")[:175], hsg, describe_hsg(hsg)[:80]])
     if skipped:
         arcpy.AddWarning("{} soil polygons could not be read and were skipped.".format(skipped))
 
@@ -173,3 +213,76 @@ def download_soils(study_area, out_fc, project_sr):
         arcpy.AddWarning("Some polygons have no HSG (often water, pits, or urban land). "
                          "Button 2 will use its 'blank soil group' setting for them.")
     return int(arcpy.management.GetCount(out_fc)[0])
+
+
+# ---------------------------------------------------------------------------
+# Display: color by soil group and label each polygon
+# ---------------------------------------------------------------------------
+def add_styled_soils(fc_path, label_field="MUSYM"):
+    """Add the Soils layer to the active map, colored by HSG and labeled.
+
+    Labels read e.g. "CeB2 / HSG B" (map unit symbol, then soil group).
+    Set label_field="MUNAME" for full soil names instead of symbols.
+
+    Every step is wrapped in try/except: styling is a convenience, so if a
+    future ArcGIS Pro version changes the mapping API, the data is still
+    created and added; it just appears with default symbology.
+    """
+    try:
+        aprx = arcpy.mp.ArcGISProject("CURRENT")
+        m = aprx.activeMap
+    except Exception:
+        return None                       # not running inside ArcGIS Pro
+    if m is None:
+        return None
+
+    # Remove layers from an earlier run that point at the same data, so
+    # re-running the tool doesn't stack duplicate Soils layers.
+    target = os.path.normcase(os.path.abspath(fc_path))
+    for old in m.listLayers():
+        try:
+            if old.isFeatureLayer and os.path.normcase(os.path.abspath(old.dataSource)) == target:
+                m.removeLayer(old)
+        except Exception:
+            pass
+
+    lyr = m.addDataFromPath(fc_path)
+    try:
+        lyr.name = "Soils (by hydrologic soil group)"
+        lyr.transparency = 35             # basemap and roads stay visible underneath
+    except Exception:
+        pass
+
+    # ---- colors: one class per HSG value ------------------------------------
+    try:
+        sym = lyr.symbology
+        sym.updateRenderer("UniqueValueRenderer")
+        sym.renderer.fields = ["HSG"]
+        for group in sym.renderer.groups:
+            for item in group.items:
+                value = (item.values[0][0] if item.values and item.values[0] else "") or ""
+                value = str(value).strip().upper()
+                if not value or value == "<NULL>":
+                    color = BLANK_COLOR
+                elif "/" in value:
+                    color = DUAL_COLOR
+                else:
+                    color = HSG_COLORS.get(value, BLANK_COLOR)
+                item.symbol.color = {"RGB": color}
+                item.label = describe_hsg(value)
+        lyr.symbology = sym
+    except Exception as ex:
+        arcpy.AddWarning("Soils added, but automatic coloring failed ({}). "
+                         "Use Symbology > Unique Values > HSG.".format(ex))
+
+    # ---- labels: "symbol / HSG x" -------------------------------------------
+    try:
+        lc = lyr.listLabelClasses()[0]
+        lc.expressionEngine = "Arcade"
+        lc.expression = ("$feature.{} + TextFormatting.NewLine + "
+                         "IIf(IsEmpty($feature.HSG), 'HSG n/a', 'HSG ' + $feature.HSG)").format(label_field)
+        lyr.showLabels = True
+    except Exception as ex:
+        arcpy.AddWarning("Soils added, but automatic labels failed ({}). "
+                         "Right-click the layer > Label.".format(ex))
+    return lyr

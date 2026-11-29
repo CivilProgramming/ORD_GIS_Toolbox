@@ -99,6 +99,14 @@ class GetSiteData(object):
             name="soils", datatype="GPFeatureLayer", parameterType="Optional", direction="Input")
         soils.filter.list = ["Polygon"]
 
+        # What the soil labels on the map show (downloaded soils only).
+        soil_labels = arcpy.Parameter(
+            displayName="Label downloaded soils with", name="soil_labels",
+            datatype="GPString", parameterType="Optional", direction="Input")
+        soil_labels.filter.type = "ValueList"
+        soil_labels.filter.list = ["MUSYM", "MUNAME"]
+        soil_labels.value = "MUSYM"   # short symbols keep the map readable; MUNAME = full names
+
         landcover = arcpy.Parameter(
             displayName="Land cover raster (e.g., NLCD)", name="landcover",
             datatype="GPRasterLayer", parameterType="Optional", direction="Input")
@@ -113,7 +121,7 @@ class GetSiteData(object):
             datatype="DEWorkspace", parameterType="Required", direction="Input")
         out_gdb.filter.list = ["Local Database"]
 
-        return [boundary, buffer, get_soils, soils, dem, z_units, cell, landcover, rain, out_gdb]
+        return [boundary, buffer, get_soils, soil_labels, soils, dem, z_units, cell, landcover, rain, out_gdb]
 
     def isLicensed(self):
         return True
@@ -123,6 +131,7 @@ class GetSiteData(object):
         # so it is obvious which source will be used.
         prm = common.p(parameters)
         prm["soils"].enabled = not bool(prm["get_soils"].value)
+        prm["soil_labels"].enabled = bool(prm["get_soils"].value)
 
     # ----------------------------------------------------------------- execute
     def execute(self, parameters, messages):
@@ -169,7 +178,8 @@ class GetSiteData(object):
         if prm["get_soils"].value:
             # Download from NRCS Soil Data Access using the buffered boundary.
             count = ssurgo.download_soils(study, soils_out, sr)
-            common.add_to_map(soils_out)
+            # Add to the map colored by soil group and labeled with soil symbol + HSG.
+            ssurgo.add_styled_soils(soils_out, prm["soil_labels"].valueAsText or "MUSYM")
             arcpy.AddMessage("Downloaded {} soil polygons from NRCS. In Button 2, choose the "
                              "field 'HSG' as the hydrologic soil group field.".format(count))
         elif prm["soils"].value:
