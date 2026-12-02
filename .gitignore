@@ -1,3 +1,5 @@
+#Note to self this is for ignoring certain files and folders so if things adjust I need to adjust this file 
+
 # Python
 __pycache__/
 *.pyc
@@ -16,5 +18,3 @@ ORDDrainageAddin/Toolbox/
 .vs/
 bin/
 obj/
-
-# Keep the .pyt.xml files: they hold your tool help text

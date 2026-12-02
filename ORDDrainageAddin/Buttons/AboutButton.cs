@@ -1,8 +1,6 @@
 // AboutButton.cs - Help group: "About"
-//
 // WHAT IT DOES   Shows the tool version, which toolbox copy is in use, its path, and the last update result.
 // WHY IT EXISTS  When a user reports a problem, the first question is "which version are you on?".
-//                This answers it in one click and makes support much faster.
 
 using System.IO;
 using ArcGIS.Desktop.Framework.Contracts;

@@ -1,7 +1,3 @@
-# EXAMPLE VALUES ONLY - replace every C and CN with values from YOUR state drainage manual and cite the table/page in your report.
-# LandCover = NLCD class code (raster) or your own class name (digitized polygons). HSG = A/B/C/D, or * for any soil group.
-# C values below are typical textbook ranges for roughly 10-yr storms. CN values follow the pattern of NRCS TR-55 Table 2-2.
-# Open water (11) and wetlands (90/95): agencies treat these differently - check your manual.
 LandCover,HSG,C,CN
 11,*,1.00,98
 21,A,0.15,49
