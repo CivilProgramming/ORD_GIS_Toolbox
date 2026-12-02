@@ -1,18 +1,6 @@
 # ORD ↔ ArcGIS Drainage Toolbox
-## 1. Folder contents
 
-## 2. Install and make the buttons
-
-1. Keep the `.pyt` file and the `drainage_tools` folder together.
-2. In ArcGIS Pro, go to the **Catalog pane**, right-click **Toolboxes**, choose **Add Toolbox**, and pick `ORD_GIS_Drainage.pyt`.
-3. To turn the tools into buttons, go to **Project → Options → Customize the Ribbon**. Choose **New Tab** (name it "Drainage"), then **New Group**, then find each tool under *Geoprocessing tools* and add it. You can also right-click any tool and choose **Add to Quick Access Toolbar**.
-4. If you edit a button's `.py` file, close and reopen that tool. The loader reloads the code automatically, so you don't need to restart ArcGIS Pro.
-
-## 3. The one rule: matching IDs
-
-Every inlet's **ORD structure label** (for example `I-101`) must equal the **InletID** of its GIS catchment. Every join between the two programs uses this ID. Agree on the naming before you start, such as `I-` for inlets, `MH-` for manholes, `P-` for pipes and `OF-` for outfalls.
-
-## 4. The workflow, button by button
+## 1. The workflow, button by button
 
 | # | Button | Where | Main inputs | Main outputs | License |
 |---|---|---|---|---|---|
@@ -29,4 +17,3 @@ Every inlet's **ORD structure label** (for example `I-101`) must equal the **Inl
 | 10 | QA / Compare | ArcGIS | Catchments, ORD structures and pipes, IDF CSV | `QA_Issues` map points, `QA_Pipes`, `QA_Summary.csv` | none |
 | 11 | Proposed Terrain Check | ArcGIS | ORD proposed terrain LandXML, existing DEM | `Sinks` labeled New/Deeper/Existing and flagged for REVIEW | 3D + Spatial Analyst |
 | 12 | Publish for ORD | ArcGIS | Any layers | Hosted feature layer URL to attach in ORD | none (sign-in) |
-
