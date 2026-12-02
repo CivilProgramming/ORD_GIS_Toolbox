@@ -12,7 +12,9 @@ WHAT IT DOES
                          EITHER downloaded automatically from NRCS for the boundary
                          ("Download soils from NRCS", see ssurgo.py) OR clipped from a
                          soils layer you supply
-        LandCover      - land cover raster (e.g., NLCD), clipped and projected
+        LandCover      - land cover raster (NLCD class codes), EITHER downloaded
+                         automatically from MRLC ("Download land cover (NLCD)",
+                         see nlcd.py) OR clipped from a raster you supply
         Rain_<name>    - optional NOAA Atlas 14 rainfall grids, clipped
 
 WHY ADD THIS BUTTON
@@ -32,6 +34,9 @@ WHY ADD THIS BUTTON
       NRCS" checked, the boundary shapefile you created in ArcGIS is sent to
       NRCS Soil Data Access and the soils come back ready for Button 2, with
       the hydrologic soil group already in a field named HSG.
+    * AUTOMATIC LAND COVER: with "Download land cover (NLCD)" checked, NLCD is
+      pulled from MRLC's web service for the same study area, so soils AND land
+      cover - the two inputs Button 2 needs - come from one click.
     * The DEM is optional so you can run this button just to pull soils (for
       example, to test the download) and add the DEM later.
 
@@ -46,6 +51,7 @@ import os
 import arcpy
 
 from . import common
+from . import nlcd
 from . import ssurgo
 
 
@@ -107,8 +113,20 @@ class GetSiteData(object):
         soil_labels.filter.list = ["MUSYM", "MUNAME"]
         soil_labels.value = "MUSYM"   # short symbols keep the map readable; MUNAME = full names
 
+        # Checked = pull NLCD from MRLC for the study area (no manual download).
+        get_landcover = arcpy.Parameter(
+            displayName="Download land cover (NLCD) from MRLC for the boundary",
+            name="get_landcover", datatype="GPBoolean",
+            parameterType="Optional", direction="Input")
+        get_landcover.value = True
+
+        nlcd_year = arcpy.Parameter(
+            displayName="NLCD year (blank = newest available)", name="nlcd_year",
+            datatype="GPLong", parameterType="Optional", direction="Input")
+
         landcover = arcpy.Parameter(
-            displayName="Land cover raster (e.g., NLCD)", name="landcover",
+            displayName="Land cover raster you already have (used only if download is unchecked)",
+            name="landcover",
             datatype="GPRasterLayer", parameterType="Optional", direction="Input")
 
         rain = arcpy.Parameter(
@@ -121,7 +139,8 @@ class GetSiteData(object):
             datatype="DEWorkspace", parameterType="Required", direction="Input")
         out_gdb.filter.list = ["Local Database"]
 
-        return [boundary, buffer, get_soils, soil_labels, soils, dem, z_units, cell, landcover, rain, out_gdb]
+        return [boundary, buffer, get_soils, soil_labels, soils, get_landcover, nlcd_year, landcover,
+                dem, z_units, cell, rain, out_gdb]
 
     def isLicensed(self):
         return True
@@ -132,6 +151,9 @@ class GetSiteData(object):
         prm = common.p(parameters)
         prm["soils"].enabled = not bool(prm["get_soils"].value)
         prm["soil_labels"].enabled = bool(prm["get_soils"].value)
+        # Same idea for land cover: download OR your own raster, never both.
+        prm["landcover"].enabled = not bool(prm["get_landcover"].value)
+        prm["nlcd_year"].enabled = bool(prm["get_landcover"].value)
 
     # ----------------------------------------------------------------- execute
     def execute(self, parameters, messages):
@@ -218,9 +240,17 @@ class GetSiteData(object):
         else:
             arcpy.AddMessage("No DEM given; skipped. Button 3 needs a DEM, so add one before running it.")
 
-        # Step 4 - optional land cover and rainfall grids.
-        # (Land cover from NLCD is still a manual download; see README.)
-        if prm["landcover"].value:
+        # Step 4 - land cover (downloaded or supplied) and optional rainfall grids.
+        if prm["get_landcover"].value:
+            # Download NLCD for the study area, then clip/project it exactly like a
+            # user-supplied raster.  NEAREST keeps class codes intact (bilinear would
+            # invent codes such as 31.5 that are not land cover classes).
+            tif = nlcd.download_nlcd(study, arcpy.env.scratchFolder, prm["nlcd_year"].value)
+            lc = project_and_clip(tif, "LandCover", "NEAREST")
+            common.add_to_map(lc)
+            arcpy.AddMessage("Land cover saved as LandCover. In Button 2, pick it as the land "
+                             "cover input and leave the class field blank.")
+        elif prm["landcover"].value:
             lc = project_and_clip(prm["landcover"].value, "LandCover", "NEAREST")
             common.add_to_map(lc)
 

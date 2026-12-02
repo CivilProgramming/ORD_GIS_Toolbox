@@ -7,6 +7,8 @@ This .pyt file is intentionally SHORT.  Each button lives in its own file in
 the drainage_tools folder:
 
     drainage_tools/common.py                    shared helpers (IDs, units, CSV, XML)
+    drainage_tools/ssurgo.py                    NRCS soils download (used by Button 1)
+    drainage_tools/nlcd.py                      MRLC land cover download (used by Button 1)
     drainage_tools/b01_get_site_data.py         Button 1  Get Site Data
     drainage_tools/b02_soils_to_runoff.py       Button 2  Soils to Runoff (C and CN)
     drainage_tools/b03_delineate_catchments.py  Button 3  Delineate Catchments
@@ -40,6 +42,8 @@ if _HERE not in sys.path:
     sys.path.insert(0, _HERE)
 
 import drainage_tools.common
+import drainage_tools.ssurgo
+import drainage_tools.nlcd
 import drainage_tools.b01_get_site_data
 import drainage_tools.b02_soils_to_runoff
 import drainage_tools.b03_delineate_catchments
@@ -52,6 +56,8 @@ import drainage_tools.b12_publish
 
 # Reload common FIRST (the buttons depend on it), then every button.
 for _mod in (drainage_tools.common,
+             drainage_tools.ssurgo,
+             drainage_tools.nlcd,
              drainage_tools.b01_get_site_data,
              drainage_tools.b02_soils_to_runoff,
              drainage_tools.b03_delineate_catchments,
